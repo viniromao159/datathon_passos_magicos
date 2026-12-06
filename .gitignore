@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Databricks / IDE
+.databricks/
+.vscode/
+.idea/
+
+# Segredos
+.env
+*.env
+.databrickscfg
+
+# SO / Office
+.DS_Store
+Thumbs.db
+~$*
+
+#IA
+.claude

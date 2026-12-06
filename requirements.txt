@@ -1,0 +1,3 @@
+# Dependências para rodar fora do Databricks (no Databricks, instalar via %pip no notebook de setup)
+pandas
+openpyxl
