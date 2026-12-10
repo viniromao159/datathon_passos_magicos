@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 01 — Ingestão bronze
 # MAGIC
@@ -22,7 +26,8 @@
 # MAGIC    (o mesmo de `data/raw/` no repositório), sem mudar o nome.
 # MAGIC 3. Rode o notebook inteiro (**Run all**). Pode rodar de novo quantas vezes quiser:
 # MAGIC    cada execução recarrega as tabelas do zero, sem duplicar linhas.
-# MAGIC 4. Confira a última célula: todas as linhas devem mostrar `OK`.
+# MAGIC 4. Confira: a célula 7 não pode dar erro (linhas lidas = linhas gravadas em cada tabela)
+# MAGIC    e a última célula (SQL) deve mostrar `OK` em todas as linhas.
 # MAGIC
 # MAGIC ---
 # MAGIC
@@ -37,7 +42,7 @@
 # MAGIC   como tabela Delta no catálogo, onde o SQL, o Dashboard e o Genie conseguem consultar.
 # MAGIC - A partir da silver, todo o trabalho volta a ser em SQL.
 # MAGIC
-# MAGIC ### Três ajustes técnicos (não são regra de negócio)
+# MAGIC ### Quatro ajustes técnicos (não são regra de negócio)
 # MAGIC
 # MAGIC 1. **Nomes de coluna válidos.** O Delta não aceita espaço e alguns símbolos nos nomes
 # MAGIC    (ex.: `INDE 22`, `Ativo/ Inativo`), e não aceita duas colunas com o mesmo nome. Por isso
@@ -51,6 +56,12 @@
 # MAGIC    `ALFA` e `FASE 1`) e várias colunas estão totalmente vazias em algumas abas, o que impede o
 # MAGIC    Spark de descobrir o tipo sozinho. Gravar como texto mantém o valor como foi lido; a
 # MAGIC    conversão para número e data é feita na silver.
+# MAGIC 4. **Colunas de metadados da ingestão (prefixo `_`).** Cada tabela ganha 4 colunas extras no
+# MAGIC    final, com prefixo `_` para sinalizar que não vêm do Excel: `_arquivo_fonte` (caminho do
+# MAGIC    arquivo), `_aba_fonte` (nome da aba), `_data_ingestao` (data/hora UTC da carga) e
+# MAGIC    `_linha_excel` (número da linha na aba; o cabeçalho é a linha 1). São linhagem e
+# MAGIC    auditoria, não dado da fonte: a silver as ignora, e elas preservam a ordem original
+# MAGIC    das linhas, que o Delta não garante na leitura.
 
 # COMMAND ----------
 
@@ -62,14 +73,27 @@
 
 # COMMAND ----------
 
-# Célula 2: importa as bibliotecas usadas.
+# Célula 2: instala a biblioteca openpyxl, que o pandas usa por baixo para ler
+# arquivos .xlsx (o Spark não tem leitor nativo para Excel). Rode esta célula antes
+# das demais; o dbutils.library.restartPython() reinicia o interpretador para que a
+# biblioteca fique disponível de imediato (as células seguintes reimportam tudo,
+# então nenhuma variável é perdida).
+%pip install openpyxl
+
+dbutils.library.restartPython()
+
+# COMMAND ----------
+
+# Célula 3: importa as bibliotecas usadas.
 # pandas e openpyxl leem o Excel; re e unicodedata ajudam a gerar nomes de coluna válidos;
+# datetime registra o momento da ingestão (coluna _data_ingestao);
 # os tipos do PySpark definem o esquema (todas as colunas como texto).
 # Se aparecer "No module named 'openpyxl'", crie uma célula acima desta com
 #   %pip install openpyxl
 # rode-a e depois rode esta de novo (openpyxl já está no requirements.txt do repositório).
 import re
 import unicodedata
+from datetime import datetime, timezone
 
 import openpyxl  # só para confirmar que está instalado; o pandas usa por baixo
 import pandas as pd
@@ -77,7 +101,7 @@ from pyspark.sql.types import StructType, StructField, StringType
 
 # COMMAND ----------
 
-# Célula 3: caminho do arquivo e de-para "aba do Excel -> tabela da bronze".
+# Célula 4: caminho do arquivo e de-para "aba do Excel -> tabela da bronze".
 CAMINHO_EXCEL = "/Volumes/workspace/bronze/arquivos/BASE DE DADOS PEDE - DATATHON.xlsx"
 
 ABAS = {
@@ -96,7 +120,7 @@ assert not faltando, f"Abas não encontradas no Excel: {faltando}"
 
 # COMMAND ----------
 
-# Célula 4: lê cada aba com o pandas, sem transformar nenhum valor.
+# Célula 5: lê cada aba com o pandas, sem transformar nenhum valor.
 # dtype=str: lê cada célula como texto, do jeito que está no Excel (ver ajuste técnico 3).
 dados = {}
 for aba in ABAS:
@@ -105,7 +129,7 @@ for aba in ABAS:
 
 # COMMAND ----------
 
-# Célula 5: gera o nome válido de cada coluna (ver ajuste técnico 1).
+# Célula 6: gera o nome válido de cada coluna (ver ajuste técnico 1).
 # Regra: tira acentos, troca tudo que não for letra ou número por "_", e põe em minúsculas.
 # Exemplos: "INDE 22" -> "inde_22" | "Nº Av" -> "no_av" | "Destaque IPV.1" -> "destaque_ipv_1"
 def nome_valido(nome_original):
@@ -127,19 +151,36 @@ for aba, df in dados.items():
 
 # COMMAND ----------
 
-# Célula 6: grava cada aba como tabela Delta na bronze.
+# Célula 7: grava cada aba como tabela Delta na bronze.
 # - Células vazias do Excel viram NULL (o pandas as lê como NaN, que trocamos por None).
 # - Todas as colunas são STRING, e o nome original vai como comentário da coluna.
+# - No final de cada tabela entram 4 colunas de metadados da ingestão, com prefixo "_"
+#   (ver ajuste técnico 4): arquivo de origem, aba, data/hora da carga e linha original
+#   na aba. Servem para linhagem e auditoria; a silver as ignora.
 # - mode("overwrite") recarrega a tabela inteira a cada execução, para que rodar de novo
 #   não duplique linhas. É a mesma cópia fiel do Excel, não uma limpeza.
+DATA_INGESTAO = datetime.now(timezone.utc)  # mesmo carimbo para as 4 tabelas desta execução
+
 for aba, tabela in ABAS.items():
     df = dados[aba]
     df = df.astype(object).where(df.notna(), None)
     df.columns = [novo for _, novo in nomes[aba]]
 
+    # Metadados da ingestão: iguais em todas as linhas da carga, exceto a linha do Excel.
+    # A linha 1 da aba é o cabeçalho, por isso os dados começam na linha 2.
+    df["_arquivo_fonte"] = CAMINHO_EXCEL
+    df["_aba_fonte"] = aba
+    df["_data_ingestao"] = DATA_INGESTAO.isoformat()
+    df["_linha_excel"] = [str(i + 2) for i in range(len(df))]
+
     esquema = StructType([
         StructField(novo, StringType(), True, {"comment": f"Nome lido do Excel: {original}"})
         for original, novo in nomes[aba]
+    ] + [
+        StructField("_arquivo_fonte", StringType(), False, {"comment": "Metadado da ingestão: caminho do arquivo Excel de origem"}),
+        StructField("_aba_fonte", StringType(), False, {"comment": "Metadado da ingestão: nome da aba do Excel de origem"}),
+        StructField("_data_ingestao", StringType(), False, {"comment": "Metadado da ingestão: data e hora (UTC) da execução da carga"}),
+        StructField("_linha_excel", StringType(), False, {"comment": "Metadado da ingestão: linha da aba no Excel (o cabeçalho é a linha 1)"}),
     ])
 
     (spark.createDataFrame(df, schema=esquema)
@@ -151,8 +192,22 @@ for aba, tabela in ABAS.items():
 
 # COMMAND ----------
 
+# DBTITLE 1,Validação leitura → gravação
+# Célula 8: fecha o ciclo leitura -> gravação.
+# Confere que cada tabela da bronze tem exatamente as linhas que o pandas leu da aba
+# (pega truncamento ou perda silenciosa na gravação). A célula SQL seguinte valida
+# contra os totais conhecidos da fonte (860/1014/1156/1062).
+for aba, tabela in ABAS.items():
+    lidas = len(dados[aba])
+    gravadas = spark.table(tabela).count()
+    status = "OK" if lidas == gravadas else "DIVERGENTE"
+    print(f"{aba}: lidas {lidas} / gravadas {gravadas} -> {status}")
+    assert lidas == gravadas, f"{aba}: o pandas leu {lidas} linhas, mas {tabela} tem {gravadas}"
+
+# COMMAND ----------
+
 # MAGIC %sql
-# MAGIC -- Célula 7: confere a contagem de linhas de cada tabela com o esperado
+# MAGIC -- Célula 9: confere a contagem de linhas de cada tabela com o esperado
 # MAGIC -- (1 linha por RA em cada aba: 860 / 1014 / 1156 / 1062).
 # MAGIC SELECT 'pede_2022' AS tabela, COUNT(*) AS linhas, 860  AS esperado,
 # MAGIC        IF(COUNT(*) = 860,  'OK', 'DIVERGENTE') AS status
