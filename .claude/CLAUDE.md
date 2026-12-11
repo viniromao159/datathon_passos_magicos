@@ -66,7 +66,7 @@ Excel (4 abas) ──> BRONZE ──> SILVER ──> GOLD ──> Dashboard AI/B
 
 | Camada | O que tem | Regra |
 |---|---|---|
-| `bronze` | `pede_2022`, `pede_2023`, `pede_2024`, `pede_2025` | Cópia fiel da aba. Só renomeia colunas para nomes válidos. Nenhuma regra de negócio. |
+| bronze | pede_2022 … pede_2025 | Cópia fiel da aba, tudo como STRING. Só renomeia colunas para nomes válidos e acrescenta 4 colunas de metadados de ingestão com prefixo _ (D13). Nenhuma regra de negócio. |
 | `silver` | `aluno_ano` (1 linha por aluno por ano) | Colunas com o mesmo nome em todos os anos, tipos corretos, fase padronizada. |
 | `gold` | Tabelas/visões para o dashboard e o Genie | Só o que for usado. Cada coluna documentada. |
 
@@ -126,7 +126,7 @@ reprodutível.
 | Colunas duplicadas | `Destaque IPV` (2023) e `Ativo/ Inativo` (2024) aparecem duas vezes |
 | IPP | Não existe na aba de 2022 |
 | ITP e OE | Citados na metodologia 2025, mas não aparecem como colunas: tratar como limitação |
-| Chave do aluno | `RA` liga o mesmo aluno entre os anos |
+| Chave do aluno | RA liga o mesmo aluno entre 2022, 2023 e 2024. Em 2025 a numeração foi refeita: não juntar 2025 pelo RA (D14, pendente) |
 
 Se aparecer algo que contradiga esta tabela, **pare e avise** antes de seguir.
 
