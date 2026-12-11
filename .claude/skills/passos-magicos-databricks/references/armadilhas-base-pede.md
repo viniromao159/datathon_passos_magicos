@@ -19,6 +19,8 @@ e `PEDE_ Pontos importantes - 2025.pdf`. A coluna "Onde" indica se o repositóri
 | `Menina/Menino` × `Feminino/Masculino`; `Agata` sem acento | 2022, 2024–25 | D11 |
 | IPP não existe | 2022 | NULL |
 | `Atingiu PV`, `Indicado` só preenchidos | 2022 | D07 (NULL nos demais anos) |
+3. **RA de 2025 × anos anteriores: verificar antes de qualquer análise longitudinal.**
+
 
 ## Pendentes (precisam de decisão do grupo)
 
@@ -30,20 +32,7 @@ e `PEDE_ Pontos importantes - 2025.pdf`. A coluna "Onde" indica se o repositóri
    Ágata 5,506–6,868; Ametista 6,868–8,230; Topázio 8,230–9,294. O documento de 2025 mostra outra
    escala (2,7 / 6,2 / 7,4 / 8,5 / 9,8). Como D10 usa a Pedra da base, isso só importa se alguém
    recalcular a Pedra.
-3. **RA de 2025 × anos anteriores: verificar antes de qualquer análise longitudinal.**
-   O CLAUDE.md diz que o `RA` liga o mesmo aluno entre os anos. Na base, o ano de nascimento do
-   mesmo RA bate em 99–100% entre 2022, 2023 e 2024, mas em só 6–8% entre qualquer desses anos e
-   2025 (ex.: RA-1 nasce em 2003 na aba 2022 e em 2017 na aba 2025). A própria D10 registra que o
-   `inde_24` da aba 2025 bate com o `inde_2024` da aba 2024 em só 2 de 458 alunos. Isso indica que
-   a numeração do RA foi refeita em 2025. Conferência sugerida:
-   ```sql
-   SELECT a.ano AS ano_a, b.ano AS ano_b, COUNT(*) AS ras_em_comum,
-          ROUND(100 * AVG(IF(a.ano_nasc = b.ano_nasc, 1, 0)), 1) AS pct_mesmo_ano_nasc
-   FROM workspace.silver.aluno_ano a
-   JOIN workspace.silver.aluno_ano b ON a.ra = b.ra AND a.ano < b.ano
-   GROUP BY ALL ORDER BY ano_a, ano_b;
-   ```
-   Até o grupo decidir, não junte 2025 com outros anos pelo `ra`.
+
 
 ## Outros pontos de atenção na análise
 

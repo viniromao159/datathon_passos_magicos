@@ -126,7 +126,7 @@ reprodutível.
 | Colunas duplicadas | `Destaque IPV` (2023) e `Ativo/ Inativo` (2024) aparecem duas vezes |
 | IPP | Não existe na aba de 2022 |
 | ITP e OE | Citados na metodologia 2025, mas não aparecem como colunas: tratar como limitação |
-| Chave do aluno | RA liga o mesmo aluno entre 2022, 2023 e 2024. Em 2025 a numeração foi refeita: não juntar 2025 pelo RA (D14, pendente) |
+| Chave do aluno | Use id_aluno (silver) para seguir o aluno entre anos. O RA de 2025 foi renumerado. Vínculo paliativo por impressão digital (D14) |
 
 Se aparecer algo que contradiga esta tabela, **pare e avise** antes de seguir.
 
