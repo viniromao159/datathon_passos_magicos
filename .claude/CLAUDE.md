@@ -178,3 +178,31 @@ Estilo de escrita da documentação:
   - [ ] entrada no `docs/diario/`
   - [ ] decisões novas em `docs/decisoes.md`
 - Ninguém faz merge do próprio PR sem outro integrante ler.
+
+---
+
+## 8. Skills do projeto (`.claude/skills/`)
+
+O Claude carrega estas skills automaticamente quando a tarefa combina com a descrição delas.
+**Este CLAUDE.md e o `docs/decisoes.md` prevalecem sobre qualquer skill.** Se uma skill sugerir
+Python, biblioteca extra, YAML, classe ou arquivo a mais, siga as regras da seção 1.
+
+| Etapa | Skill |
+|---|---|
+| Qualquer notebook, SQL ou tabela no Databricks (ponto de entrada) | `passos-magicos-databricks` |
+| SQL no Databricks, schemas, volumes, `COMMENT` | `databricks-dbsql`, `databricks-unity-catalog` |
+| Genie: instruções, perguntas sugeridas, benchmarks | `databricks-genie-agents` |
+| Validar Genie × SQL de referência (junto com `/validar-genie`) | `metric-reconciliation` |
+| AI/BI Dashboard | `databricks-aibi-dashboards` |
+| Métricas governadas (só se o grupo optar) | `databricks-metric-views` |
+| Unificar colunas entre anos | `schema-mapper` |
+| Explorar a base e checar qualidade (`docs/qualidade.md`) | `explore-data`, `data-quality-audit` |
+| Definir indicadores para o Genie (Requisito 1) | `semantic-model-builder` |
+| Evolução por ano/fase (perguntas 1, 2, 10) | `cohort-analysis` |
+| Perfis e regra de priorização de risco (perguntas 8, 9) | `segmentation-analysis` |
+| Associação entre indicadores (perguntas 3 a 8) | `statistical-analysis` |
+| Premissas e limitações | `analysis-assumptions-log` |
+| Revisão antes de entregar | `validate-data` |
+| Insights e apresentação | `insight-synthesis`, `executive-summary-generator` |
+
+Origem e licenças das skills de terceiros: `.claude/licencas/`.
