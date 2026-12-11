@@ -2,9 +2,6 @@
 # /// script
 # [tool.databricks.environment]
 # environment_version = "6"
-# dependencies = [
-#   "openpyxl==3.1.5",
-# ]
 # ///
 # MAGIC %md
 # MAGIC # 01 — Ingestão bronze
@@ -16,8 +13,8 @@
 # MAGIC **Entradas:**
 # MAGIC - Arquivo `BASE DE DADOS PEDE - DATATHON.xlsx`, abas `PEDE2022`, `PEDE2023`, `PEDE2024`, `PEDE2025`,
 # MAGIC   enviado para o volume `/Volumes/workspace/bronze/arquivos/`.
-# MAGIC - Biblioteca `openpyxl==3.1.5`, declarada nas dependências do ambiente do notebook
-# MAGIC   (bloco no topo deste arquivo). O Databricks instala sozinho ao abrir o notebook; não há `%pip`.
+# MAGIC - Biblioteca `openpyxl==3.1.5`, instalada pela célula 2 (`%pip`). Versão fixa para que todos
+# MAGIC   do grupo rodem com a mesma versão.
 # MAGIC
 # MAGIC **Saídas:**
 # MAGIC - `workspace.bronze.pede_2022`, `pede_2023`, `pede_2024`, `pede_2025`, cada uma com comentário de
@@ -29,8 +26,8 @@
 # MAGIC    (o mesmo de `data/raw/` no repositório), sem mudar o nome.
 # MAGIC 3. Rode o notebook inteiro (**Run all**). Pode rodar de novo quantas vezes quiser:
 # MAGIC    cada execução recarrega as tabelas do zero, sem duplicar linhas.
-# MAGIC 4. Confira: a célula 8 não pode dar erro (linhas lidas = linhas gravadas em cada tabela)
-# MAGIC    e a célula 9 (SQL) deve mostrar `OK` em todas as linhas.
+# MAGIC 4. Confira: a célula 9 não pode dar erro (linhas lidas = linhas gravadas em cada tabela)
+# MAGIC    e a célula 10 (SQL) deve mostrar `OK` em todas as linhas.
 # MAGIC
 # MAGIC ---
 # MAGIC
@@ -43,7 +40,7 @@
 # MAGIC   aba pelo nome.
 # MAGIC - O **PySpark** entra só para converter a tabela do pandas em DataFrame do Spark e gravar
 # MAGIC   como tabela Delta no catálogo, onde o SQL, o Dashboard e o Genie conseguem consultar.
-# MAGIC - Tudo o que dá para fazer em SQL neste notebook está em SQL (células 1, 7 e 9).
+# MAGIC - Tudo o que dá para fazer em SQL neste notebook está em SQL (células 1, 8 e 10).
 # MAGIC   A partir da silver, todo o trabalho é em SQL.
 # MAGIC
 # MAGIC ### Quatro ajustes técnicos (não são regra de negócio)
@@ -83,10 +80,15 @@
 
 # COMMAND ----------
 
-# Célula 2: importa as bibliotecas usadas.
-# O openpyxl vem das dependências do ambiente (topo do arquivo), com versão fixa para que
-# todos do grupo rodem com a mesma versão. Ele é importado aqui só para falhar cedo,
-# com mensagem clara, se o ambiente não o tiver instalado.
+# MAGIC %pip install openpyxl==3.1.5
+
+# COMMAND ----------
+
+# Célula 3: importa as bibliotecas usadas.
+# A célula 2 (%pip, logo acima) instala o openpyxl, que o pandas usa por baixo para ler .xlsx.
+# Ela precisa ficar sozinha na célula, por isso não tem comentário: o %pip tem que ser a
+# primeira linha. O import do openpyxl aqui serve para falhar cedo, com mensagem clara,
+# se a instalação não tiver funcionado.
 # pandas lê o Excel; re e unicodedata geram nomes de coluna válidos;
 # datetime registra o momento da ingestão (coluna _data_ingestao);
 # os tipos do PySpark definem o esquema (colunas do Excel como texto, metadados com tipo próprio).
@@ -100,7 +102,7 @@ from pyspark.sql.types import StructType, StructField, StringType, TimestampType
 
 # COMMAND ----------
 
-# Célula 3: caminho do arquivo e de-para "aba do Excel -> tabela da bronze".
+# Célula 4: caminho do arquivo e de-para "aba do Excel -> tabela da bronze".
 CAMINHO_EXCEL = "/Volumes/workspace/bronze/arquivos/BASE DE DADOS PEDE - DATATHON.xlsx"
 
 ABAS = {
@@ -119,7 +121,7 @@ assert not faltando, f"Abas não encontradas no Excel: {faltando}"
 
 # COMMAND ----------
 
-# Célula 4: lê cada aba com o pandas, sem transformar nenhum valor.
+# Célula 5: lê cada aba com o pandas, sem transformar nenhum valor.
 # dtype=str: lê cada célula como texto, do jeito que está no Excel (ver ajuste técnico 3).
 dados = {}
 for aba in ABAS:
@@ -128,7 +130,7 @@ for aba in ABAS:
 
 # COMMAND ----------
 
-# Célula 5: gera o nome válido de cada coluna (ver ajuste técnico 1).
+# Célula 6: gera o nome válido de cada coluna (ver ajuste técnico 1).
 # Regra: tira acentos, troca tudo que não for letra ou número por "_", e põe em minúsculas.
 # Exemplos: "INDE 22" -> "inde_22" | "Nº Av" -> "no_av" | "Destaque IPV.1" -> "destaque_ipv_1"
 def nome_valido(nome_original):
@@ -150,7 +152,7 @@ for aba, df in dados.items():
 
 # COMMAND ----------
 
-# Célula 6: grava cada aba como tabela Delta na bronze.
+# Célula 7: grava cada aba como tabela Delta na bronze.
 # - Células vazias do Excel viram NULL (o pandas as lê como NaN, que trocamos por None).
 # - As colunas do Excel são STRING, e o nome original vai como comentário da coluna.
 # - No final de cada tabela entram 4 colunas de metadados da ingestão, com prefixo "_"
@@ -197,7 +199,7 @@ for aba, tabela in ABAS.items():
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Célula 7: comentário de cada tabela (rastreabilidade no catálogo).
+# MAGIC -- Célula 8: comentário de cada tabela (rastreabilidade no catálogo).
 # MAGIC -- O Genie e quem abre o Catalog leem este texto: diz de onde a tabela veio e qual decisão a define.
 # MAGIC COMMENT ON TABLE workspace.bronze.pede_2022 IS 'Bronze: cópia fiel da aba PEDE2022 do arquivo BASE DE DADOS PEDE - DATATHON.xlsx. Colunas do Excel como STRING (nome original no comentário da coluna) + 4 colunas _ de metadados. Decisão D13. Gerada por notebooks/01_bronze/01_ingestao_bronze.py.';
 # MAGIC COMMENT ON TABLE workspace.bronze.pede_2023 IS 'Bronze: cópia fiel da aba PEDE2023 do arquivo BASE DE DADOS PEDE - DATATHON.xlsx. Colunas do Excel como STRING (nome original no comentário da coluna) + 4 colunas _ de metadados. Decisão D13. Gerada por notebooks/01_bronze/01_ingestao_bronze.py.';
@@ -207,7 +209,7 @@ for aba, tabela in ABAS.items():
 # COMMAND ----------
 
 # DBTITLE 1,Validação leitura → gravação
-# Célula 8: fecha o ciclo leitura -> gravação.
+# Célula 9: fecha o ciclo leitura -> gravação.
 # Confere que cada tabela da bronze tem exatamente as linhas que o pandas leu da aba
 # (pega truncamento ou perda silenciosa na gravação). A célula SQL seguinte valida
 # contra os totais conhecidos da fonte (860/1014/1156/1062).
@@ -221,7 +223,7 @@ for aba, tabela in ABAS.items():
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Célula 9: confere linhas e carimbo de ingestão de cada tabela.
+# MAGIC -- Célula 10: confere linhas e carimbo de ingestão de cada tabela.
 # MAGIC -- Esperado: 860 / 1014 / 1156 / 1062 linhas (1 por RA em cada aba), status OK,
 # MAGIC -- 1 único _data_ingestao por tabela e o mesmo valor nas 4 tabelas.
 # MAGIC SELECT 'pede_2022' AS tabela, COUNT(*) AS linhas, 860 AS esperado,
