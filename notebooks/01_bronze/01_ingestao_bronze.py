@@ -2,6 +2,9 @@
 # /// script
 # [tool.databricks.environment]
 # environment_version = "6"
+# dependencies = [
+#   "openpyxl==3.1.5",
+# ]
 # ///
 # MAGIC %md
 # MAGIC # 01 — Ingestão bronze
