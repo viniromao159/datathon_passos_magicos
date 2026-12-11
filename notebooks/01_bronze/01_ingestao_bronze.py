@@ -2,6 +2,12 @@
 # /// script
 # [tool.databricks.environment]
 # environment_version = "6"
+<<<<<<< Updated upstream
+=======
+# dependencies = [
+#   "openpyxl",
+# ]
+>>>>>>> Stashed changes
 # ///
 # MAGIC %md
 # MAGIC # 01 — Ingestão bronze
@@ -73,6 +79,7 @@
 
 # COMMAND ----------
 
+<<<<<<< Updated upstream
 # Célula 2: instala a biblioteca openpyxl, que o pandas usa por baixo para ler
 # arquivos .xlsx (o Spark não tem leitor nativo para Excel). Rode esta célula antes
 # das demais; o dbutils.library.restartPython() reinicia o interpretador para que a
@@ -85,6 +92,13 @@ dbutils.library.restartPython()
 # COMMAND ----------
 
 # Célula 3: importa as bibliotecas usadas.
+=======
+# MAGIC %pip install openpyxl
+
+# COMMAND ----------
+
+# Célula 2: importa as bibliotecas usadas.
+>>>>>>> Stashed changes
 # pandas e openpyxl leem o Excel; re e unicodedata ajudam a gerar nomes de coluna válidos;
 # datetime registra o momento da ingestão (coluna _data_ingestao);
 # os tipos do PySpark definem o esquema (todas as colunas como texto).
